@@ -1,0 +1,245 @@
+@baseUrl = http://127.0.0.1:8000
+@studentId = 1
+@appointmentId = 0
+@ticketId = 0
+
+########################################################
+# AUTHENTICATION TESTS
+########################################################
+
+### Health check
+# @name health
+GET {{baseUrl}}/api/health
+Accept: application/json
+
+### Check current authentication status (should show guest initially)
+# @name whoami_check
+GET {{baseUrl}}/api/whoami
+Accept: application/json
+
+### Staff Login Test
+# @name staff_login
+POST {{baseUrl}}/api/auth/staff/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "staff.demo@example.com",
+  "password": "DemoStaff-2026"
+}
+
+### Check authentication after staff login (should show staff)
+# @name whoami_after_staff_login
+GET {{baseUrl}}/api/whoami
+Accept: application/json
+
+### Create staff user if needed (run this if staff login fails)
+# @name create_staff_user
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "staff.demo@example.com",
+  "password": "DemoStaff-2026",
+  "role": "staff"
+}
+
+### Alternative: Try regular login (not staff-specific)
+# @name regular_login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "staff.demo@example.com",
+  "password": "DemoStaff-2026"
+}
+
+### Staff logout
+# @name staff_logout
+POST {{baseUrl}}/api/auth/staff/logout
+Content-Type: application/json
+Accept: application/json
+
+########################################################
+# STAFF ENDPOINTS (Require Authentication)
+########################################################
+
+### Test staff appointments endpoint (main issue)
+# @name staff_appointments
+GET {{baseUrl}}/api/appointments
+Accept: application/json
+X-Role: staff
+
+### Test appointments endpoint without role header
+# @name appointments_no_role
+GET {{baseUrl}}/api/appointments
+Accept: application/json
+
+### Get queue (should work without auth)
+# @name queue
+GET {{baseUrl}}/api/queue
+Accept: application/json
+
+### Advance queue (staff-only)
+# @name advance_staff
+POST {{baseUrl}}/api/queue/advance
+Accept: application/json
+X-Role: staff
+
+### Create demo ticket (staff-only)
+# @name demo_ticket_staff
+POST {{baseUrl}}/api/demo/ticket
+Accept: application/json
+X-Role: staff
+
+### Export appointments CSV (staff-only)
+# @name export_csv
+GET {{baseUrl}}/api/export/appointments.csv
+Accept: text/csv
+X-Role: staff
+
+### Update appointment status (staff-only)
+# @name update_appointment_status
+PATCH {{baseUrl}}/api/appointments/{{appointmentId}}/status?status=confirmed
+Accept: application/json
+X-Role: staff
+
+########################################################
+# USER AND APPOINTMENT MANAGEMENT
+########################################################
+
+### Create a student user
+# @name create_student
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "student+{{$timestamp}}@example.com",
+  "role": "student"
+}
+
+> {%
+  if (response.body && response.body.id) {
+    client.global.set("studentId", response.body.id);
+  }
+%}
+
+### Book an appointment
+# @name book_appointment
+POST {{baseUrl}}/api/appointments
+Content-Type: application/json
+Accept: application/json
+
+{
+  "user_id": {{studentId}},
+  "user_email": "student@example.com",
+  "student_id": "202012345",
+  "slot_start": "2025-09-20T10:00:00",
+  "slot_end": "2025-09-20T10:15:00",
+  "additional_notes": "Test appointment"
+}
+
+> {%
+  if (response.body) {
+    client.global.set("appointmentId", response.body.appointment_id || 0);
+    client.global.set("ticketId", response.body.queue_ticket_id || 0);
+  }
+%}
+
+### List available slots
+# @name list_slots
+GET {{baseUrl}}/api/slots?day=2025-09-20
+Accept: application/json
+
+### Cancel an appointment
+# @name cancel_appointment
+DELETE {{baseUrl}}/api/appointments/{{appointmentId}}
+Accept: application/json
+
+### Get metrics
+# @name metrics
+GET {{baseUrl}}/api/metrics
+Accept: application/json
+
+########################################################
+# NEGATIVE TESTS
+########################################################
+
+### Create user with BAD EMAIL (expect 422)
+# @name create_user_bad_email
+POST {{baseUrl}}/api/users
+Content-Type: application/json
+Accept: application/json
+
+{
+  "email": "not-an-email",
+  "role": "student"
+}
+
+### Advance WITHOUT staff header (expect 403)
+# @name advance_no_staff
+POST {{baseUrl}}/api/queue/advance
+Accept: application/json
+
+### Book appointment with invalid time window (expect 422)
+# @name book_invalid_window
+POST {{baseUrl}}/api/appointments
+Content-Type: application/json
+Accept: application/json
+
+{
+  "user_id": {{studentId}},
+  "slot_start": "2025-09-20T10:15:00",
+  "slot_end": "2025-09-20T10:00:00"
+}
+
+### Book appointment with UNKNOWN user_id (expect 404)
+# @name book_unknown_user
+POST {{baseUrl}}/api/appointments
+Content-Type: application/json
+Accept: application/json
+
+{
+  "user_id": 9999,
+  "slot_start": "2025-09-20T11:00:00",
+  "slot_end": "2025-09-20T11:15:00"
+}
+
+### Try to access staff endpoints without authentication (expect 403)
+# @name staff_endpoint_no_auth
+GET {{baseUrl}}/api/appointments
+Accept: application/json
+
+########################################################
+# DEBUG SEQUENCE (Run these in order to debug auth issues)
+########################################################
+
+### 1. Check server health
+# @name debug_1_health
+GET {{baseUrl}}/api/health
+
+### 2. Check initial auth state
+# @name debug_2_initial_whoami
+GET {{baseUrl}}/api/whoami
+
+### 3. Try staff login
+# @name debug_3_staff_login
+POST {{baseUrl}}/api/auth/staff/login
+Content-Type: application/json
+
+{
+  "email": "staff.demo@example.com",
+  "password": "DemoStaff-2026"
+}
+
+### 4. Check auth state after login
+# @name debug_4_whoami_after_login
+GET {{baseUrl}}/api/whoami
+
+### 5. Try staff appointments endpoint
+# @name debug_5_staff_appointments
+GET {{baseUrl}}/api/appointments
+X-Role: staff

@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Staff Dashboard - Appointments & Queue</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { --bg:#0f172a; --card:#111827; --text:#e5e7eb; --muted:#9ca3af; --accent:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial; background:var(--bg); color:var(--text);}
+    header { padding:16px 20px; border-bottom:1px solid #1f2937; display:flex; gap:12px; align-items:center; flex-wrap:wrap;}
+    header h1 { margin:0; font-size:20px; font-weight:600;}
+    .container { max-width:1200px; margin:24px auto; padding:0 16px;}
+    .controls { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center;}
+    button { background:#2563eb; border:none; color:white; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600;}
+    button.secondary { background:#374151; }
+    button.danger { background:var(--err); }
+    button:disabled { opacity:.6; cursor:not-allowed; }
+    .pill { font-size:12px; padding:4px 8px; border-radius:999px; background:#1f2937; color:var(--muted); }
+    .who { font-size:12px; color:var(--muted); }
+    .right { margin-left:auto; display:flex; gap:8px; align-items:center; }
+    .status { font-size:12px; color:var(--muted); }
+    .ok { color: var(--accent); }
+    .err { color: var(--err); }
+    .card { background:var(--card); border:1px solid #1f2937; border-radius:12px; padding:16px; margin-bottom:16px; }
+    .footer { color:var(--muted); font-size:12px; margin-top:10px; }
+
+    /* Tabs */
+    .tabs { display:flex; border-bottom:1px solid #1f2937; margin-bottom:16px; }
+    .tab { padding:12px 16px; cursor:pointer; border-bottom:2px solid transparent; color:var(--muted); }
+    .tab.active { color:var(--text); border-bottom-color:var(--accent); }
+    .tab:hover:not(.active) { color:var(--text); background:#0b1220; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+
+    table { width:100%; border-collapse:separate; border-spacing:0; background:var(--card); border-radius:12px; overflow:hidden; }
+    thead th { text-align:left; font-size:13px; color:var(--muted); padding:12px 14px; border-bottom:1px solid #1f2937; background:#0b1220;}
+    tbody td { padding:12px 14px; border-bottom:1px solid #1f2937; font-size:14px; }
+    tbody tr:last-child td { border-bottom:none; }
+    tbody tr:hover { background:#0b1220; }
+
+    .state { font-weight:700; padding:2px 6px; border-radius:6px; }
+    .state.waiting  { color:#a78bfa; background: rgba(167,139,250,.08); }
+    .state.called   { color:#22c55e; background: rgba(34,197,94,.08); }
+    .state.in_room  { color:#f59e0b; background: rgba(245,158,11,.08); }
+    .state.done     { color:#60a5fa; background: rgba(96,165,250,.08); }
+
+    .appt-status { font-weight:600; padding:2px 6px; border-radius:6px; font-size:12px; }
+    .appt-status.confirmed { color:#22c55e; background: rgba(34,197,94,.08); }
+    .appt-status.cancelled { color:#ef4444; background: rgba(239,68,68,.08); }
+    .appt-status.completed { color:#60a5fa; background: rgba(96,165,250,.08); }
+    .appt-status.rescheduled { color:#f59e0b; background: rgba(245,158,11,.08); }
+
+    tbody tr.focus { background:#0b1220; border-left:4px solid var(--accent); }
+
+    .metrics { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .metrics .pill { background:#0b1220; border:1px solid #1f2937; }
+
+    .filters { display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+    .filters select, .filters input { background:#0b1220; border:1px solid #1f2937; color:var(--text); padding:6px 10px; border-radius:6px; }
+
+    .datetime { color:var(--muted); font-size:12px; }
+    .email { color:var(--accent); font-size:13px; }
+
+    /* Toast notifications */
+    .toast-host {
+        position: fixed;
+        inset: auto 16px 16px auto;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        pointer-events: none;
+    }
+    .toast {
+        min-width: 220px;
+        max-width: 360px;
+        background: #111827;
+        color: #e5e7eb;
+        border: 1px solid #1f2937;
+        border-left: 4px solid #22c55e;
+        box-shadow: 0 6px 24px rgba(0,0,0,.35);
+        padding: 10px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        pointer-events: auto;
+        opacity: 0;
+        transform: translateY(8px);
+        animation: toast-in .18s ease-out forwards;
+    }
+    .toast.err { border-left-color: #ef4444; }
+    @keyframes toast-in {
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes toast-out {
+        to { opacity: 0; transform: translateY(8px); }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Staff Dashboard</h1>
+    <span class="pill">Live</span>
+    <span id="whoami" class="who">guest</span>
+    <div class="right">
+      <button class="danger" id="staffLogoutBtn" onclick="staffLogout()">Staff Logout</button>
+      <span class="status" id="status">Idle</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Tab Navigation -->
+    <div class="tabs">
+      <div class="tab active" data-tab="appointments">All Appointments</div>
+      <div class="tab" data-tab="queue">Queue Management</div>
+      <div class="tab" data-tab="analytics">Analytics</div>
+    </div>
+
+    <!-- Appointments Tab -->
+    <div class="tab-content active" id="appointments">
+      <div class="controls">
+        <button class="secondary" id="refreshApptBtn">Refresh Appointments</button>
+        <button class="secondary" onclick="downloadAppointmentsCSV()">Download CSV</button>
+        <label class="secondary pill">
+          <input id="autoRefreshAppt" type="checkbox" checked />
+          Auto-refresh (10s)
+        </label>
+        <span class="status" id="lastUpdatedAppt"></span>
+      </div>
+
+      <!-- Appointment Filters -->
+      <div class="filters">
+        <select id="statusFilter">
+          <option value="">All Statuses</option>
+          <option value="booked">Booked</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="completed">Completed</option>
+        </select>
+        <input type="date" id="dateFilter" placeholder="Filter by date" />
+        <input type="text" id="emailFilter" placeholder="Filter by email" />
+        <button class="secondary" onclick="clearFilters()">Clear Filters</button>
+      </div>
+
+      <!-- Appointment Metrics -->
+      <div class="metrics">
+        <div class="pill" id="metricTotal">Total: 0</div>
+        <div class="pill" id="metricBooked">Booked: 0</div>        <!-- Changed from "Confirmed" -->
+        <div class="pill" id="metricConfirmed">Confirmed: 0</div>  <!-- New -->
+        <div class="pill" id="metricCancelled">Cancelled: 0</div>
+        <div class="pill" id="metricCompleted">Completed: 0</div>
+        <div class="pill" id="metricToday">Today: 0</div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:80px;">ID</th>
+              <th style="width:180px;">Patient Email</th>
+              <th style="width:120px;">Student ID</th>
+              <th style="width:140px;">Date & Time</th>
+              <th style="width:100px;">Status</th>
+              <th style="width:100px;">Queue Ticket</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="appointmentsBody">
+            <tr><td colspan="6" style="color:#9ca3af; padding:16px;">Loading appointments…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Queue Management Tab -->
+    <div class="tab-content" id="queue">
+      <div class="controls">
+        <button id="advanceBtn">Advance Queue</button>
+        <button class="secondary" id="refreshQueueBtn">Refresh Queue</button>
+        <button class="secondary" id="demoBtn">Create Demo Ticket</button>
+        <label class="secondary pill">
+          <input id="autoToggle" type="checkbox" checked />
+          Auto-refresh (5s)
+        </label>
+        <span class="status" id="lastUpdatedQueue"></span>
+      </div>
+
+      <div class="metrics">
+        <div class="pill" id="metricWaiting">Waiting: 0</div>
+        <div class="pill" id="metricCalled">Called: 0</div>
+        <div class="pill" id="metricInRoom">In room: 0</div>
+        <div class="pill" id="metricDone">Done: 0</div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:120px;">Ticket ID</th>
+              <th style="width:160px;">Appointment ID</th>
+              <th style="width:180px;">Patient Email</th>
+              <th>State</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+            <tr><td colspan="5" style="color:#9ca3af; padding:16px;">Loading queue…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="footer">
+        Tip: Click <b>Advance Queue</b> to move the earliest non-final ticket through
+        <i>waiting → called → in_room → done</i>.
+      </div>
+    </div>
+
+    <!-- Analytics Tab -->
+    <div class="tab-content" id="analytics">
+      <div class="card">
+        <h3 style="margin-top:0;">Clinic Analytics</h3>
+        <div id="analyticsContent">
+          <div class="metrics">
+            <div class="pill" id="todayBooked">Today Booked: 0</div>
+            <div class="pill" id="todayCancelled">Today Cancelled: 0</div>
+            <div class="pill" id="todayCompleted">Today Completed: 0</div>
+            <div class="pill" id="avgWaitTime">Avg Wait: --</div>
+          </div>
+          <p class="muted">Loading analytics...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Helpers ----------
+    function setStatus(msg, ok=true) {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = 'status ' + (ok ? 'ok' : 'err');
+    }
+
+    function setUpdated(elementId = 'lastUpdatedQueue') {
+      const d = new Date();
+      const el = document.getElementById(elementId);
+      if (el) el.textContent = 'Updated: ' + d.toLocaleTimeString();
+    }
+
+    function stateClass(s) { return 'state ' + (s || '').replace(/[^a-z_]/gi, ''); }
+
+    function formatDateTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    }
+
+    function showToast(message, type = "ok") {
+        const host = document.getElementById("toastHost");
+        if (!host) return;
+
+        const t = document.createElement("div");
+        t.className = "toast" + (type === "err" ? " err" : "");
+        t.innerHTML = `<span class="msg">${message}</span>`;
+        host.appendChild(t);
+
+        const timer = setTimeout(() => dismiss(), 3000);
+        t.addEventListener("click", () => dismiss(true));
+
+        function dismiss(clicked = false) {
+            clearTimeout(timer);
+            t.style.animation = "toast-out .16s ease-in forwards";
+            setTimeout(() => t.remove(), 170);
+        }
+    }
+
+    
+
+    // ---------- Tab Management ----------
+    function initTabs() {
+      const tabs = document.querySelectorAll('.tab');
+      const contents = document.querySelectorAll('.tab-content');
+      
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          // Remove active class from all tabs and contents
+          tabs.forEach(t => t.classList.remove('active'));
+          contents.forEach(c => c.classList.remove('active'));
+          
+          // Add active class to clicked tab and corresponding content
+          tab.classList.add('active');
+          const targetContent = document.getElementById(tab.dataset.tab);
+          if (targetContent) targetContent.classList.add('active');
+        });
+      });
+    }
+
+    // ---------- Staff Authentication ----------
+    async function loadWhoAmI() {
+      try {
+        const res = await fetch('/api/whoami', {
+          method: 'GET',
+          credentials: 'include', // This ensures cookies are sent
+          headers: { 
+            'Accept': 'application/json'
+          },
+          cache: 'no-store',
+        });
+        
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${res.statusText}`);
+        }
+        
+        const data = await res.json();
+        console.log('whoami response:', data); // Debug log
+        
+        if (data?.authenticated && (data?.role === 'staff' || data?.role === 'admin')) {
+          document.getElementById('whoami').textContent = `${data.role} (${data.email})`;
+        } else {
+          document.getElementById('whoami').textContent = 'Not authenticated - please login first';
+          // Show login modal or redirect
+          showStaffLoginPrompt();
+        }
+      } catch (error) {
+        console.error('whoami error:', error);
+        document.getElementById('whoami').textContent = 'Auth check failed';
+        showStaffLoginPrompt();
+      }
+    }
+    //----------whoami--------------------------
+
+    async function staffLogout() {
+      try {
+        // Stop all auto-refresh timers before logout
+        if (appointmentTimer) {
+          clearInterval(appointmentTimer);
+          appointmentTimer = null;
+        }
+        if (queueTimer) {
+          clearInterval(queueTimer);
+          queueTimer = null;
+        }
+        
+        // Perform logout
+        await fetchWithTimeout('/api/auth/staff/logout', { method: 'POST' }, 5000);
+        
+        showToast('Staff logged out', 'ok');
+        
+        // Redirect to login page instead of reloading
+        setTimeout(() => {
+          window.location.href = '/staff/login';
+        }, 1000);
+        
+      } catch (e) {
+        showToast('Logout error', 'err');
+        console.error(e);
+        // Still redirect to login on error
+        setTimeout(() => {
+          window.location.href = '/staff/login';
+        }, 1500);
+      }
+    }
+
+    // Also add this function to handle unauthenticated users
+    function redirectToLogin() {
+      showToast('Authentication required', 'err');
+      setTimeout(() => {
+        window.location.href = '/staff/login';
+      }, 1000);
+    }
+
+    // ---------- Appointments Management ----------
+    let appointmentsData = [];
+    async function fetchAppointments() {
+      try {
+        setStatus('Fetching appointments…');
+        console.log('Fetching appointments...'); // Debug log
+        
+        const res = await fetch('/api/appointments', { 
+          method: 'GET',
+          credentials: 'include', // Critical: include session cookies
+          headers: { 
+            'Accept': 'application/json',
+            'Cache-Control': 'no-cache'
+          },
+          cache: 'no-store'
+        });
+        
+        console.log('Appointments response status:', res.status); // Debug log
+        
+        if (!res.ok) {
+          const errorText = await res.text();
+          console.error('Appointments API error:', res.status, errorText);
+          throw new Error(`HTTP ${res.status}: ${errorText}`);
+        }
+        
+        appointmentsData = await res.json();
+        console.log('Appointments data:', appointmentsData.length, 'appointments'); // Debug log
+        
+        renderAppointments();
+        updateAppointmentMetrics(); renderAnalytics();
+        setUpdated('lastUpdatedAppt');
+        setStatus(`Loaded ${appointmentsData.length} appointments`, true);
+        
+      } catch (e) {
+        console.error('fetchAppointments error:', e);
+        setStatus('Appointments fetch error: ' + e.message, false);
+        
+        // If it's an auth error, prompt for login
+        if (e.message.includes('401') || e.message.includes('403')) {
+          showStaffLoginPrompt();
+        }
+      }
+    }
+
+    function showStaffLoginPrompt() {
+      window.location.href = '/staff/login';
+    }
+
+    
+
+// Updated fetchWithTimeout to always include credentials
+async function fetchWithTimeout(resource, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  
+  // Ensure credentials are always included
+  const fetchOptions = {
+    ...options,
+    credentials: 'include',
+    signal: controller.signal,
+    cache: 'no-store'
+  };
+  
+  try {
+    return await fetch(resource, fetchOptions);
+  } finally {
+    clearTimeout(id);
+  }
+}
+    
+
+    function getFilteredAppointments() {
+      let filtered = [...appointmentsData];
+      
+      // Status filter
+      const statusFilter = document.getElementById('statusFilter').value;
+      if (statusFilter) {
+        filtered = filtered.filter(appt => appt.status === statusFilter);
+      }
+      
+      // Date filter
+      const dateFilter = document.getElementById('dateFilter').value;
+      if (dateFilter) {
+        filtered = filtered.filter(appt => {
+          const apptDate = new Date(appt.slot_start).toISOString().split('T')[0];
+          return apptDate === dateFilter;
+        });
+      }
+      
+      // Email filter
+      const emailFilter = document.getElementById('emailFilter').value.toLowerCase();
+      if (emailFilter) {
+        filtered = filtered.filter(appt => 
+          appt.user_email && appt.user_email.toLowerCase().includes(emailFilter)
+        );
+      }
+      
+      return filtered;
+    }
+//-----------Render Appointment---------------
+  function renderAppointments() {
+    const body = document.getElementById('appointmentsBody');
+    const filtered = getFilteredAppointments();
+    
+    if (!filtered.length) {
+      body.innerHTML = '<tr><td colspan="7" style="color:#9ca3af; padding:16px;">No appointments found</td></tr>';
+      return;
+    }
+
+    const sorted = filtered.sort((a,b) => new Date(b.slot_start) - new Date(a.slot_start));
+
+    body.innerHTML = sorted.map(appt => `
+      <tr>
+        <td>${appt.appointment_id}</td>
+        <td class="email">${appt.user_email || 'N/A'}</td>
+        <td>${appt.student_id || 'N/A'}</td>
+        <td class="datetime">${formatDateTime(appt.slot_start)}</td>
+        <td><span class="appt-status ${appt.status}">${appt.status}</span></td>
+        <td>${appt.queue_ticket_id || 'No ticket'}</td>
+        <td>
+          <button class="secondary" onclick="viewAppointmentDetails(${appt.appointment_id})" style="font-size:12px; padding:4px 8px;">Details</button>
+          ${getStatusButtons(appt)}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function getStatusButtons(appt) {
+    let buttons = '';
+    
+    if (appt.status === 'booked') {
+      buttons += `<button onclick="updateStatus(${appt.appointment_id}, 'confirmed')" style="font-size:12px; padding:4px 8px; background:#22c55e;">Confirm</button>`;
+    }
+    
+    if (appt.status === 'confirmed') {
+      buttons += `<button onclick="updateStatus(${appt.appointment_id}, 'completed')" style="font-size:12px; padding:4px 8px; background:#60a5fa;">Complete</button>`;
+    }
+    
+    if (appt.status !== 'cancelled' && appt.status !== 'completed') {
+      buttons += `<button onclick="updateStatus(${appt.appointment_id}, 'cancelled')" style="font-size:12px; padding:4px 8px; background:#ef4444;">Cancel</button>`;
+    }
+    
+    return buttons;
+  }
+//-----------Update Appointment Metrics--------------
+  async function renderAnalytics() {
+      const box = document.getElementById('analyticsContent');
+      if (!box) return;
+      const rows = appointmentsData || [];
+      const total = rows.length;
+      const pad = function (h) { return ('0' + h).slice(-2) + ':00'; };
+      const bar = function (label, n, of, color) {
+        const pct = of ? Math.round((n / of) * 100) : 0;
+        return '<div style="display:flex;align-items:center;gap:10px;margin:6px 0;">' +
+          '<div style="width:110px;">' + label + '</div>' +
+          '<div style="flex:1;background:rgba(148,163,184,.2);border-radius:6px;height:14px;">' +
+          '<div style="width:' + pct + '%;background:' + color + ';height:14px;border-radius:6px;"></div></div>' +
+          '<div style="width:80px;text-align:right;">' + n + ' (' + pct + '%)</div></div>';
+      };
+
+      const byHour = {};
+      rows.forEach(function (a) {
+        const h = new Date(a.slot_start).getHours();
+        byHour[h] = (byHour[h] || 0) + 1;
+      });
+      const hours = Object.keys(byHour).map(Number).sort(function (x, y) { return x - y; });
+      let busiest = null;
+      hours.forEach(function (h) { if (busiest === null || byHour[h] > byHour[busiest]) busiest = h; });
+
+      let html = '<div class="metrics">' +
+        '<div class="pill">Total appointments: ' + total + '</div>' +
+        '<div class="pill">Busiest hour: ' + (busiest === null ? '--' : pad(busiest)) + '</div></div>';
+
+      html += '<h4 style="margin-top:18px;">Appointments by status</h4>';
+      [['booked', 'Booked', '#60a5fa'], ['confirmed', 'Confirmed', '#34d399'],
+       ['completed', 'Completed', '#a78bfa'], ['cancelled', 'Cancelled', '#f87171']].forEach(function (s) {
+        const n = rows.filter(function (a) { return a.status === s[0]; }).length;
+        html += bar(s[1], n, total, s[2]);
+      });
+
+      if (hours.length) {
+        html += '<h4 style="margin-top:18px;">Appointments by hour</h4>';
+        hours.forEach(function (h) { html += bar(pad(h), byHour[h], total, '#38bdf8'); });
+      }
+
+      try {
+        const res = await fetch('/api/metrics', { credentials: 'include' });
+        if (res.ok) {
+          const m = (await res.json()).tickets || {};
+          const q = (m.waiting || 0) + (m.called || 0) + (m.in_room || 0) + (m.done || 0);
+          html += '<h4 style="margin-top:18px;">Queue right now</h4>';
+          [['waiting', 'Waiting', '#a78bfa'], ['called', 'Called', '#34d399'],
+           ['in_room', 'In room', '#fbbf24'], ['done', 'Done', '#60a5fa']].forEach(function (s) {
+            html += bar(s[1], m[s[0]] || 0, q, s[2]);
+          });
+        }
+      } catch (e) {
+        console.error('renderAnalytics metrics error:', e);
+      }
+      box.innerHTML = html;
+    }
+
+    function updateAppointmentMetrics() {
+      const total = appointmentsData.length;
+      const booked = appointmentsData.filter(a => a.status === 'booked').length;
+      const confirmed = appointmentsData.filter(a => a.status === 'confirmed').length;
+      const cancelled = appointmentsData.filter(a => a.status === 'cancelled').length;
+      const completed = appointmentsData.filter(a => a.status === 'completed').length;
+      
+      const today = new Date().toISOString().split('T')[0];
+      const todayAppts = appointmentsData.filter(a => 
+        new Date(a.slot_start).toISOString().split('T')[0] === today
+      ).length;
+
+      document.getElementById('metricTotal').textContent = `Total: ${total}`;
+      document.getElementById('metricBooked').textContent = `Booked: ${booked}`;
+      document.getElementById('metricConfirmed').textContent = `Confirmed: ${confirmed}`;
+      document.getElementById('metricCancelled').textContent = `Cancelled: ${cancelled}`;
+      document.getElementById('metricCompleted').textContent = `Completed: ${completed}`;
+      document.getElementById('metricToday').textContent = `Today: ${todayAppts}`;
+    }
+
+    //----------Update Appointment Status--------------------
+  async function updateStatus(appointmentId, newStatus) {
+    const confirmMessage = `Change appointment #${appointmentId} status to "${newStatus}"?`;
+    if (!confirm(confirmMessage)) return;
+    
+    try {
+      const res = await fetchWithTimeout(`/api/appointments/${appointmentId}/status?status=${newStatus}`, {
+        method: 'PATCH',
+        headers: { 'X-Role': 'staff' }
+      }, 8000);
+      
+      if (res.ok) {
+        showToast(`Appointment ${newStatus}`, 'ok');
+        fetchAppointments(); // Refresh the table
+      } else {
+        showToast('Status update failed', 'err');
+      }
+    } catch (e) {
+      showToast('Network error', 'err');
+      console.error(e);
+    }
+  }
+
+//-----------Clear Filters-----------------------------
+    function clearFilters() {
+      document.getElementById('statusFilter').value = '';
+      document.getElementById('dateFilter').value = '';
+      document.getElementById('emailFilter').value = '';
+      renderAppointments();
+    }
+
+    async function viewAppointmentDetails(appointmentId) {
+      const appt = appointmentsData.find(a => a.appointment_id === appointmentId);
+      if (!appt) return;
+      
+      alert(`Appointment Details:
+        ID: ${appt.appointment_id}
+        Patient: ${appt.user_email}
+        Student ID: ${appt.student_id || 'Not provided'}
+        Date: ${formatDateTime(appt.slot_start)} - ${formatDateTime(appt.slot_end)}
+        Status: ${appt.status}
+        Created: ${formatDateTime(appt.created_at)}
+        Queue Ticket: ${appt.queue_ticket_id || 'None'}
+        Additional Notes: ${appt.additional_notes || 'None'}`);
+            }
+
+    async function cancelAppointment(appointmentId) {
+      if (!confirm('Cancel this appointment?')) return;
+      
+      try {
+        const res = await fetchWithTimeout(`/api/appointments/${appointmentId}`, {
+          method: 'DELETE',
+          headers: { 'X-Role': 'staff' }
+        }, 8000);
+        
+        if (res.ok) {
+          showToast('Appointment cancelled', 'ok');
+          fetchAppointments(); // Refresh
+        } else {
+          showToast('Cancel failed', 'err');
+        }
+      } catch (e) {
+        showToast('Cancel error', 'err');
+        console.error(e);
+      }
+    }
+
+    async function downloadAppointmentsCSV() {
+      try {
+        setStatus('Preparing CSV…');
+        const res = await fetchWithTimeout('/api/export/appointments.csv', {
+          headers: { 'Accept': 'text/csv', 'X-Role': 'staff' }
+        }, 10000);
+        
+        if (!res.ok) {
+          throw new Error('Export failed');
+        }
+        
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `appointments_${new Date().toISOString().split('T')[0]}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setStatus('CSV downloaded', true);
+        showToast('Appointments exported', 'ok');
+      } catch (e) {
+        setStatus('CSV error', false);
+        showToast('Export failed', 'err');
+        console.error(e);
+      }
+    }
+
+    // ---------- Queue Management ----------
+    async function fetchMetrics() {
+      try {
+        const res = await fetchWithTimeout('/api/metrics', { 
+          headers: { 'Accept': 'application/json' }
+        }, 5000);
+        const m = (await res.json()).tickets || {};
+        document.getElementById('metricWaiting').textContent = `Waiting: ${m.waiting||0}`;
+        document.getElementById('metricCalled').textContent = `Called: ${m.called||0}`;
+        document.getElementById('metricInRoom').textContent = `In room: ${m.in_room||0}`;
+        document.getElementById('metricDone').textContent = `Done: ${m.done||0}`;
+      } catch(e) { console.error(e); }
+    }
+
+    function renderQueueTable(data) {
+      const body = document.getElementById('queueBody');
+      if (!Array.isArray(data) || data.length === 0) {
+        body.innerHTML = '<tr><td colspan="5" style="color:#9ca3af; padding:16px;">No tickets in queue</td></tr>';
+        return;
+      }
+
+      const sorted = [...data].sort((a,b) => (a.id||0) - (b.id||0));
+      const idx = sorted.findIndex(r => r.state !== 'done');
+
+      body.innerHTML = sorted.map((r, i) => `
+        <tr class="${i === idx ? 'focus' : ''}">
+          <td>${r.id}</td>
+          <td>${r.appointment_id}</td>
+          <td class="email">${r.user_email || 'N/A'}</td>
+          <td class="${stateClass(r.state)}">${r.state}</td>
+          <td>
+            <button class="secondary" onclick="advanceTicket(${r.id})" style="font-size:12px; padding:4px 8px;" 
+                    ${r.state === 'done' ? 'disabled' : ''}>
+              Advance
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function fetchQueue() {
+      try {
+        setStatus('Fetching queue…');
+        const res = await fetchWithTimeout('/api/queue', { 
+          headers: { 'Accept': 'application/json' }
+        }, 5000);
+        const data = await res.json();
+        renderQueueTable(data);
+        setUpdated('lastUpdatedQueue');
+        setStatus('Queue loaded', true);
+      } catch (e) {
+        setStatus('Queue fetch error', false);
+        console.error(e);
+      }
+    }
+
+    async function advanceQueue() {
+      const btn = document.getElementById('advanceBtn');
+      btn.disabled = true;
+      setStatus('Advancing queue…');
+      try {
+        const res = await fetchWithTimeout('/api/queue/advance', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Role': 'staff' }
+        }, 8000);
+        const data = await res.json();
+        if (data && data.moved) {
+          setStatus(`Advanced ticket #${data.ticket?.id} → ${data.ticket?.state}`, true);
+          showToast(`Ticket #${data.ticket?.id} advanced to ${data.ticket?.state}`, 'ok');
+        } else {
+          setStatus(data?.message || 'Nothing to advance', false);
+        }
+      } catch (e) {
+        setStatus('Advance error', false);
+        showToast('Advance failed', 'err');
+        console.error(e);
+      } finally {
+        btn.disabled = false;
+        fetchQueue();
+        fetchMetrics();
+      }
+    }
+
+    async function advanceTicket(ticketId) {
+      try {
+        const res = await fetchWithTimeout(`/api/queue/${ticketId}/advance`, {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Role': 'staff' }
+        }, 8000);
+        const data = await res.json();
+        showToast(`Ticket #${ticketId} advanced`, 'ok');
+        fetchQueue();
+        fetchMetrics();
+      } catch (e) {
+        showToast('Advance failed', 'err');
+        console.error(e);
+      }
+    }
+
+    async function createDemo() {
+      setStatus('Creating demo ticket…');
+      try {
+        const res = await fetchWithTimeout('/api/demo/ticket', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Role': 'staff' }
+        }, 8000);
+        const data = await res.json();
+        setStatus(`Created ticket #${data.queue_ticket_id} for ${data.email}`, true);
+        showToast(`Demo ticket created for ${data.email}`, 'ok');
+        fetchQueue();
+        fetchMetrics();
+      } catch (e) {
+        setStatus('Demo error', false);
+        showToast('Demo creation failed', 'err');
+        console.error(e);
+      }
+    }
+
+    // ---------- Auto Refresh ----------
+    let appointmentTimer = null;
+    let queueTimer = null;
+
+    function toggleAppointmentRefresh() {
+      const on = document.getElementById('autoRefreshAppt').checked;
+      if (appointmentTimer) { clearInterval(appointmentTimer); appointmentTimer = null; }
+      if (on) {
+        appointmentTimer = setInterval(fetchAppointments, 10000);
+        fetchAppointments();
+      }
+    }
+
+    function toggleQueueRefresh() {
+      const on = document.getElementById('autoToggle').checked;
+      if (queueTimer) { clearInterval(queueTimer); queueTimer = null; }
+      if (on) {
+        queueTimer = setInterval(() => { fetchQueue(); fetchMetrics(); }, 5000);
+        fetchQueue();
+        fetchMetrics();
+      }
+    }
+
+    // ---------- Event Listeners ----------
+    function setupEventListeners() {
+      // Filter change events
+      document.getElementById('statusFilter').addEventListener('change', renderAppointments);
+      document.getElementById('dateFilter').addEventListener('change', renderAppointments);
+      document.getElementById('emailFilter').addEventListener('input', renderAppointments);
+      
+      // Button events
+      document.getElementById('refreshApptBtn').addEventListener('click', fetchAppointments);
+      document.getElementById('advanceBtn').addEventListener('click', advanceQueue);
+      document.getElementById('refreshQueueBtn').addEventListener('click', () => { fetchQueue(); fetchMetrics(); });
+      document.getElementById('demoBtn').addEventListener('click', createDemo);
+      document.getElementById('autoRefreshAppt').addEventListener('change', toggleAppointmentRefresh);
+      document.getElementById('autoToggle').addEventListener('change', toggleQueueRefresh);
+    }
+
+    // ---------- Initialization ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      initTabs();
+      setupEventListeners();
+      loadWhoAmI();
+      
+      // Start with appointments tab
+      fetchAppointments();
+      toggleAppointmentRefresh();
+      
+      // Initialize queue data (but don't auto-refresh until queue tab is active)
+      fetchQueue();
+      fetchMetrics();
+    });
+  </script>
+
+  <!-- Toast container -->
+  <div id="toastHost" class="toast-host"></div>
+
+</body>
+</html>

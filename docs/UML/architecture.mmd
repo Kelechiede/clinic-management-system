@@ -1,0 +1,6 @@
+```mermaid
+flowchart LR
+  Client[Client (Browser)] --> API[API (FastAPI)]
+  API --> SVC[Services: Notifications, Queue Policy]
+  API --> DB[(SQLite Database)]
+```

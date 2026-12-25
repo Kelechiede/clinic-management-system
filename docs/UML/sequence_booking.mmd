@@ -1,0 +1,15 @@
+```mermaid
+sequenceDiagram
+  participant S as Student
+  participant API as FastAPI API
+  participant DB as SQLite DB
+  participant Mail as Email Service (stub)
+  S->>API: POST /appointments
+  API->>DB: Insert Appointment
+  DB-->>API: OK
+  API->>DB: Insert QueueTicket
+  DB-->>API: OK
+  API->>Mail: Send confirmation email
+  Mail-->>API: Accepted
+  API-->>S: 200 OK
+```

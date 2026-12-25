@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Student Portal - Clinic Management System</title>
+    <link rel="stylesheet" href="/static/styles.css">
+    <style>
+        .student-header {
+            background: linear-gradient(135deg, #1e40af, #3b82f6);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .welcome-card {
+            background: var(--card);
+            border: 1px solid #1f2937;
+            border-radius: 12px;
+            padding: 24px;
+            margin: 20px auto;
+            max-width: 600px;
+            text-align: center;
+        }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .feature-card {
+            background: var(--card);
+            border: 1px solid #1f2937;
+            border-radius: 12px;
+            padding: 24px;
+            transition: transform 0.2s;
+        }
+        .feature-card:hover {
+            transform: translateY(-2px);
+        }
+        .feature-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+        .auth-section {
+            background: var(--card);
+            border: 1px solid #1f2937;
+            border-radius: 12px;
+            padding: 20px;
+            margin: 20px;
+            max-width: 400px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            margin: 5px;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .btn:hover {
+            background: #2563eb;
+        }
+        .btn.secondary {
+            background: #6b7280;
+        }
+        .btn.secondary:hover {
+            background: #4b5563;
+        }
+        .form-group {
+            margin: 15px 0;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--text);
+            font-weight: 600;
+        }
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            background: #0b1220;
+            border: 1px solid #1f2937;
+            border-radius: 6px;
+            color: #ffffff;
+            box-sizing: border-box;
+        }
+        .hidden {
+            display: none;
+        }
+        .status-message {
+            padding: 10px;
+            border-radius: 6px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .status-success {
+            background: rgba(34, 197, 94, 0.1);
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            color: var(--accent);
+        }
+        .status-error {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--err);
+        }
+    </style>
+</head>
+<body>
+    <div class="student-header">
+        <h1>Student Health Portal</h1>
+        <p>Book appointments and manage your health services</p>
+    </div>
+
+    <!-- Authentication Status -->
+    <div class="auth-section">
+        <div id="notLoggedIn">
+            <h3>Student Login</h3>
+            <p>Login to book appointments and view your appointment history</p>
+            <form id="studentLoginForm">
+                <div class="form-group">
+                    <label for="studentEmail">Email:</label>
+                    <input type="email" id="studentEmail" required>
+                </div>
+                <div class="form-group">
+                    <label for="studentPassword">Password:</label>
+                    <input type="password" id="studentPassword" required>
+                </div>
+                <button type="submit" class="btn">Login</button>
+                <button type="button" class="btn secondary" onclick="showSignupForm()">Sign Up</button>
+            </form>
+            
+            <!-- Signup Form (hidden by default) -->
+            <div id="signupForm" class="hidden">
+                <h4>Create Student Account</h4>
+                <form id="studentSignupForm">
+                    <div class="form-group">
+                        <label for="signupEmail">Email:</label>
+                        <input type="email" id="signupEmail" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupPassword">Password:</label>
+                        <input type="password" id="signupPassword" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupName">Full name:</label>
+                        <input type="text" id="signupName" maxlength="80" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupStudentNo">Student number:</label>
+                        <input type="text" id="signupStudentNo" maxlength="80" placeholder="e.g., S1000009" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupGender">Gender:</label>
+                        <select id="signupGender" required>
+                            <option value="">Select...</option>
+                            <option>Female</option>
+                            <option>Male</option>
+                            <option>Non-binary</option>
+                            <option>Prefer not to say</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupAge">Age:</label>
+                        <input type="number" id="signupAge" min="16" max="100" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="signupProgram">Program level:</label>
+                        <select id="signupProgram" required>
+                            <option value="">Select...</option>
+                            <option>Undergraduate</option>
+                            <option>Graduate (Master's)</option>
+                            <option>PhD</option>
+                            <option>Diploma/Certificate</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn">Create Account</button>
+                    <button type="button" class="btn secondary" onclick="hideSignupForm()">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="loggedIn" class="hidden">
+            <h3>Welcome, <span id="studentName">Student</span>!</h3>
+            <button class="btn secondary" onclick="studentLogout()">Logout</button>
+        </div>
+        
+        <div id="statusMessage"></div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="container">
+        <!-- Welcome Card -->
+        <div class="welcome-card">
+            <h2>Welcome to the Student Health Portal</h2>
+            <p>Access health services, book appointments, and manage your healthcare needs.</p>
+        </div>
+
+        <!-- Feature Grid -->
+        <div class="feature-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📅</div>
+                <h3>Book Appointments</h3>
+                <p>Schedule health consultations and medical appointments online</p>
+                <button class="btn" onclick="showBookingSection()" id="bookBtn" disabled>Login Required</button>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">📋</div>
+                <h3>View My Appointments</h3>
+                <p>Check your upcoming and past appointments</p>
+                <button class="btn" onclick="showMyAppointments()" id="myApptBtn" disabled>Login Required</button>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">🏥</div>
+                <h3>Health Services</h3>
+                <p>Learn about available health services and clinic hours</p>
+                <button class="btn" onclick="showServicesInfo()">View Services</button>
+            </div>
+
+            <div class="feature-card">
+                <div class="feature-icon">📞</div>
+                <h3>Contact & Hours</h3>
+                <p>Get in touch with us or find our location and hours</p>
+                <button class="btn" onclick="showContactInfo()">Contact Info</button>
+            </div>
+        </div>
+
+        <!-- Booking Section (hidden by default) -->
+        <div id="bookingSection" class="hidden">
+            <div class="card">
+                <h3>Book New Appointment</h3>
+                <form id="bookingForm">
+                    <div class="form-group">
+                        <label for="appointmentDate">Date:</label>
+                        <input type="date" id="appointmentDate" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointmentTime">Available Times:</label>
+                        <select id="appointmentTime" required>
+                            <option value="">Select a time</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="studentId">Student ID (optional):</label>
+                        <input type="text" id="studentId" placeholder="e.g., 202012345">
+                    </div>
+                    <div class="form-group">
+                        <label for="notes">Additional Notes (optional):</label>
+                        <input type="text" id="notes" placeholder="Brief description of your health concern">
+                    </div>
+                    <button type="submit" class="btn">Book Appointment</button>
+                    <button type="button" class="btn secondary" onclick="hideBookingSection()">Cancel</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- My Appointments Section -->
+        <div id="myAppointmentsSection" class="hidden">
+            <div class="card">
+                <h3>My Appointments</h3>
+                <div id="appointmentsList">Loading...</div>
+                <button class="btn secondary" onclick="hideMyAppointments()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isLoggedIn = false;
+        let currentUser = null;
+
+        // Authentication functions
+        async function checkAuthStatus() {
+            try {
+                const response = await fetch('/api/whoami', {
+                    credentials: 'include'
+                });
+                const data = await response.json();
+                
+                if (data.authenticated && data.role === 'student') {
+                    isLoggedIn = true;
+                    currentUser = data;
+                    showLoggedInState();
+                } else {
+                    isLoggedIn = false;
+                    showLoggedOutState();
+                }
+            } catch (error) {
+                console.log('Auth check failed:', error);
+                showLoggedOutState();
+            }
+        }
+
+        function showLoggedInState() {
+            document.getElementById('notLoggedIn').classList.add('hidden');
+            document.getElementById('loggedIn').classList.remove('hidden');
+            document.getElementById('studentName').textContent = currentUser.email;
+            
+            // Enable appointment buttons
+            const bookBtn = document.getElementById('bookBtn');
+            const myApptBtn = document.getElementById('myApptBtn');
+            bookBtn.disabled = false;
+            bookBtn.textContent = 'Book Appointment';
+            myApptBtn.disabled = false;
+            myApptBtn.textContent = 'View My Appointments';
+        }
+
+        function showLoggedOutState() {
+            document.getElementById('notLoggedIn').classList.remove('hidden');
+            document.getElementById('loggedIn').classList.add('hidden');
+            
+            // Disable appointment buttons
+            const bookBtn = document.getElementById('bookBtn');
+            const myApptBtn = document.getElementById('myApptBtn');
+            bookBtn.disabled = true;
+            bookBtn.textContent = 'Login Required';
+            myApptBtn.disabled = true;
+            myApptBtn.textContent = 'Login Required';
+        }
+
+        function showMessage(message, isError = false) {
+            const statusDiv = document.getElementById('statusMessage');
+            statusDiv.textContent = message;
+            statusDiv.className = `status-message ${isError ? 'status-error' : 'status-success'}`;
+            
+            setTimeout(() => {
+                statusDiv.textContent = '';
+                statusDiv.className = '';
+            }, 5000);
+        }
+
+        // Student login
+        document.getElementById('studentLoginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('studentEmail').value;
+            const password = document.getElementById('studentPassword').value;
+            
+            try {
+                const response = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({ email, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Login successful!');
+                    checkAuthStatus();
+                } else {
+                    showMessage(data.detail || 'Login failed', true);
+                }
+            } catch (error) {
+                showMessage('Network error during login', true);
+            }
+        });
+
+        // Student signup
+        document.getElementById('studentSignupForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const email = document.getElementById('signupEmail').value;
+            const password = document.getElementById('signupPassword').value;
+            const full_name = document.getElementById('signupName').value.trim();
+            const student_number = document.getElementById('signupStudentNo').value.trim();
+            const gender = document.getElementById('signupGender').value;
+            const age = parseInt(document.getElementById('signupAge').value, 10);
+            const program_level = document.getElementById('signupProgram').value;
+            
+            try {
+                const response = await fetch('/api/auth/signup', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include',
+                    body: JSON.stringify({ email, password, full_name, student_number, gender, age, program_level })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showMessage('Account created successfully! Please log in.');
+                    hideSignupForm();
+                } else {
+                    showMessage(typeof data.detail === 'string' ? data.detail : 'Please check the form fields (age 16-100, all fields filled in).', true);
+                }
+            } catch (error) {
+                showMessage('Network error during signup', true);
+            }
+        });
+
+        function showSignupForm() {
+            document.getElementById('signupForm').classList.remove('hidden');
+        }
+
+        function hideSignupForm() {
+            document.getElementById('signupForm').classList.add('hidden');
+        }
+
+        async function studentLogout() {
+            try {
+                await fetch('/api/auth/logout', {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+                showMessage('Logged out successfully');
+                checkAuthStatus();
+            } catch (error) {
+                showMessage('Logout error', true);
+            }
+        }
+
+        // Booking functions
+        function showBookingSection() {
+            if (!isLoggedIn) {
+                showMessage('Please log in first', true);
+                return;
+            }
+            document.getElementById('bookingSection').classList.remove('hidden');
+            loadAvailableSlots();
+        }
+
+        function hideBookingSection() {
+            document.getElementById('bookingSection').classList.add('hidden');
+        }
+
+        async function loadAvailableSlots() {
+            const dateInput = document.getElementById('appointmentDate');
+            const timeSelect = document.getElementById('appointmentTime');
+            
+            if (!dateInput.value) return;
+            
+            try {
+                const response = await fetch(`/api/slots?day=${dateInput.value}`);
+                const slots = await response.json();
+                
+                timeSelect.innerHTML = '<option value="">Select a time</option>';
+                slots.forEach(slot => {
+                    const option = document.createElement('option');
+                    option.value = slot.start;
+                    option.textContent = new Date(slot.start).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+                    timeSelect.appendChild(option);
+                });
+            } catch (error) {
+                showMessage('Failed to load available slots', true);
+            }
+        }
+
+        // Info functions
+        function showServicesInfo() {
+            alert(`Health Services Available:
+            
+• General Health Consultations
+• Medical Examinations  
+• Health Screenings
+• Preventive Care
+• Health Education
+
+Clinic Hours: Monday-Friday, 9:00 AM - 5:00 PM`);
+        }
+
+        function showContactInfo() {
+            alert(`Contact Information:
+            
+📞 Phone: (555) 010-0100
+📧 Email: clinic@example.com
+🏥 Location: Health Services Centre
+           Demo University Campus
+           
+🕒 Hours: Monday-Friday, 9:00 AM - 5:00 PM`);
+        }
+
+        async function showMyAppointments() {
+            if (!isLoggedIn) {
+                showMessage('Please log in first', true);
+                return;
+            }
+            const section = document.getElementById('myAppointmentsSection');
+            const list = document.getElementById('appointmentsList');
+            section.classList.remove('hidden');
+            section.scrollIntoView({ behavior: 'smooth' });
+            list.textContent = 'Loading...';
+            try {
+                const res = await fetch('/api/my/appointments', { credentials: 'include' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const items = await res.json();
+                if (!items.length) {
+                    list.textContent = 'You have no recent or upcoming appointments.';
+                    return;
+                }
+                const queueText = {
+                    waiting: 'Waiting',
+                    called: 'Called - please head to the clinic',
+                    in_room: 'In the exam room',
+                    done: 'Finished'
+                };
+                const table = document.createElement('table');
+                table.style.cssText = 'width:100%;border-collapse:collapse;margin:12px 0;text-align:left;';
+                const head = table.insertRow();
+                ['When', 'Status', 'Queue'].forEach(function (t) {
+                    const th = document.createElement('th');
+                    th.textContent = t;
+                    th.style.cssText = 'padding:8px;border-bottom:2px solid #cbd5e1;';
+                    head.appendChild(th);
+                });
+                items.forEach(function (a) {
+                    const row = table.insertRow();
+                    const when = new Date(a.slot_start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+                    const queue = a.queue_state ? (queueText[a.queue_state] || a.queue_state) : '-';
+                    [when, a.status, queue].forEach(function (t) {
+                        const td = row.insertCell();
+                        td.textContent = t;
+                        td.style.cssText = 'padding:8px;border-bottom:1px solid #e2e8f0;';
+                    });
+                });
+                list.textContent = '';
+                list.appendChild(table);
+            } catch (err) {
+                list.textContent = 'Could not load your appointments. Please try again.';
+                console.error('showMyAppointments error:', err);
+            }
+        }
+
+        function hideMyAppointments() {
+            document.getElementById('myAppointmentsSection').classList.add('hidden');
+        }
+
+        // Date change handler
+        document.getElementById('appointmentDate').addEventListener('change', loadAvailableSlots);
+
+        // Initialize
+        window.addEventListener('DOMContentLoaded', () => {
+            checkAuthStatus();
+            
+            // Set minimum date to today
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('appointmentDate').min = today;
+        });
+    
+        // ---- Student profile table (shown above My Appointments) ----
+        async function renderStudentProfile() {
+            const list = document.getElementById('appointmentsList');
+            if (!list) return;
+            try {
+                const res = await fetch('/api/my/profile', { credentials: 'include' });
+                if (!res.ok) return;
+                const p = await res.json();
+                const esc = (v) => String(v === null || v === undefined || v === '' ? '-' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const th = 'padding:8px;border:1px solid #d1d5db;background:#f3f4f6;text-align:center;';
+                const td = 'padding:8px;border:1px solid #d1d5db;text-align:center;';
+                const old = document.getElementById('studentProfileBlock');
+                if (old) old.remove();
+                list.insertAdjacentHTML('afterbegin',
+                    '<div id="studentProfileBlock" style="margin-bottom:16px;">' +
+                    '<h4 style="margin:0 0 8px;">Student Profile</h4>' +
+                    '<table style="width:100%;border-collapse:collapse;"><thead><tr>' +
+                    '<th style="' + th + '">Name</th><th style="' + th + '">Gender</th>' +
+                    '<th style="' + th + '">Age</th><th style="' + th + '">Student No.</th>' +
+                    '<th style="' + th + '">Program</th></tr></thead><tbody><tr>' +
+                    '<td style="' + td + '">' + esc(p.full_name) + '</td>' +
+                    '<td style="' + td + '">' + esc(p.gender) + '</td>' +
+                    '<td style="' + td + '">' + esc(p.age) + '</td>' +
+                    '<td style="' + td + '">' + esc(p.student_number) + '</td>' +
+                    '<td style="' + td + '">' + esc(p.program_level) + '</td>' +
+                    '</tr></tbody></table></div>');
+            } catch (err) {
+                console.error('renderStudentProfile error:', err);
+            }
+        }
+
+        if (typeof showMyAppointments === 'function') {
+            const _origShowMyAppointments = showMyAppointments;
+            showMyAppointments = async function () {
+                await _origShowMyAppointments.apply(this, arguments);
+                await renderStudentProfile();
+            };
+        }
+    </script>
+</body>
+</html>

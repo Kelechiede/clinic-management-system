@@ -1,0 +1,8 @@
+```mermaid
+flowchart LR
+  Student((Student)) --> UC1[Book Appointment]
+  Student --> UC2[View Queue]
+  Staff((Staff)) --> UC2
+  Staff --> UC3[Update Queue State]
+  UC1 --> UC4[Receive Email Notification]
+```
