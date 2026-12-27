@@ -3,7 +3,7 @@
 A campus health clinic web app. Students book appointments online and staff run the
 day's queue from a live dashboard. Built with FastAPI, SQLModel and SQLite.
 
-**Live demo:** _add link after deploy_ (free tier, so the first load can take ~50 seconds)
+**Live demo:** [https://clinic-management-system-cml2.onrender.com](https://clinic-management-system-cml2.onrender.com) (free tier, so the first load can take ~50 seconds)
 
 ![Staff dashboard](docs/screenshots/staff-appointments.png)
 
@@ -88,8 +88,7 @@ Open http://127.0.0.1:8004 (student portal), http://127.0.0.1:8004/staff/login (
 python -m pytest -q
 ```
 
-The 11 tests cover booking, slot overlap, cancellation, queue flow, metrics and the staff
-access guard. They run against a throwaway SQLite database, never your real data.
+The 14 tests cover booking, slot overlap, cancellation, queue flow, metrics, student profiles and the staff access guard. They run against a throwaway SQLite database, never your real data.
 
 ## API overview
 
